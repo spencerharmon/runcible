@@ -15,6 +15,10 @@ interactive ``vbash`` session (see :mod:`runcible.protocols.vyatta_shell`):
 A device document may carry both blocks; ``default_management_protocol``
 (overridable per run with ``runcible --protocol``) selects which one is used,
 and the module blocks are identical either way.
+
+``boot_scripts`` manages files in ``/config/scripts/post-config.d/`` (see
+:mod:`runcible.providers.edgeos.boot_scripts`); it is applied in op mode after
+the commit by ``post_exec_tasks``.
 """
 from runcible.protocols.vyatta_shell import VyattaSSHProtocol, VyattaSerialProtocol
 from runcible.drivers.driver import DriverBase
@@ -24,6 +28,7 @@ from runcible.providers.edgeos.static_v4_routes import EdgeOSStaticV4RoutesProvi
 from runcible.providers.edgeos.bgp import EdgeOSBGPProvider
 from runcible.providers.edgeos.users import EdgeOSUsersProvider
 from runcible.providers.edgeos.config import EdgeOSConfigProvider
+from runcible.providers.edgeos.boot_scripts import EdgeOSBootScriptsProvider
 
 
 class EdgeOSDriver(DriverBase):
@@ -36,6 +41,7 @@ class EdgeOSDriver(DriverBase):
         "static_v4_routes": EdgeOSStaticV4RoutesProvider,
         "bgp": EdgeOSBGPProvider,
         "vyatta_config": EdgeOSConfigProvider,
+        "boot_scripts": EdgeOSBootScriptsProvider,
     }
 
     protocol_map = {
@@ -62,7 +68,17 @@ class EdgeOSDriver(DriverBase):
 
     @staticmethod
     def post_exec_tasks(device):
-        """Commit and persist the applied configuration, then leave configure mode."""
+        """Commit and persist the applied configuration, then leave configure mode.
+
+        Back in op mode, providers with work that is not configuration (e.g.
+        ``boot_scripts`` files) apply it via ``post_commit_tasks``: every shell
+        command's exit status is checked there, and it runs against the freshly
+        committed configuration.
+        """
         device.send_command('commit')
         device.send_command('save')
         device.send_command('exit')
+        for provider in device.providers:
+            hook = getattr(type(provider), 'post_commit_tasks', None)
+            if hook is not None:
+                provider.post_commit_tasks()

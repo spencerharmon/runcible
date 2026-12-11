@@ -66,6 +66,7 @@ class TestEdgeOSDriver(unittest.TestCase):
         device.send_command.assert_called_with('configure')
 
         device.reset_mock()
+        device.providers = []
         EdgeOSDriver.post_exec_tasks(device)
         self.assertEqual([c.args[0] for c in device.send_command.call_args_list],
                          ['commit', 'save', 'exit'])

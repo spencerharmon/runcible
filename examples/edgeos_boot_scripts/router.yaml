@@ -1,0 +1,30 @@
+# examples/edgeos_boot_scripts/router.yaml
+#
+# Declarative /config/scripts/post-config.d/ on an EdgeOS router.
+# Run from THIS directory so the relative `source` paths resolve:
+#   cd examples/edgeos_boot_scripts && runcible --yaml router.yaml ...
+---
+router:
+  meta:
+    device:
+      driver: edgeos
+      default_management_protocol: ssh
+      ssh:
+        hostname: 192.0.2.1
+        username: admin
+  boot_scripts:
+    scripts:
+    # Installed byte-for-byte from a local file, executed once after install so
+    # the rules are live without a reboot; re-executed only if the file changes.
+    - name: ipv6-hardening.sh
+      source: files/ipv6-hardening.sh
+      mode: '0755'            # quote it: unquoted 0755 is a YAML integer
+      run_on_apply: true
+    # Inline content. Quotes, $ and newlines are safe: content is sent base64.
+    - name: motd-stamp.sh
+      content: |
+        #!/bin/sh
+        echo "managed by runcible: $(date -u)" > /tmp/motd-stamp
+    # Deleted if present. Files not listed here are never touched.
+    - name: old-workaround.sh
+      absent: true
