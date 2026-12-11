@@ -1,0 +1,21 @@
+# EdgeOS router: post-config scripts managed declaratively.
+# Run from this directory so 'source' paths resolve (they are relative to the CWD):
+#   cd examples/edgeos_boot_scripts && runcible -y router.yaml router plan
+---
+router:
+  meta:
+    device:
+      driver: edgeos
+      default_management_protocol: ssh
+      ssh:
+        hostname: 192.0.2.1
+        username: admin
+        key_filename: ${RUNCIBLE_SSH_KEY}
+  boot_scripts:
+    scripts:
+      - name: ipv6-hardening.sh
+        source: files/ipv6-hardening.sh
+        mode: '0755'          # quote it: an unquoted 0755 is a YAML number
+        run_on_apply: true    # execute once after install so the rules are live now
+    absent:
+      - old-mitigation.sh     # removed if present; other files in the directory are never touched

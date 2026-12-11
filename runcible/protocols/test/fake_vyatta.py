@@ -12,7 +12,13 @@ import time
 class FakeVyatta(object):
 
     def __init__(self, username='admin', password='secret', hostname='router',
-                 config=None, logged_in=False, configure=False):
+                 config=None, logged_in=False, configure=False, shell=None):
+        """
+        :param shell: optional ``callable(tokens) -> (output, status) | None``
+            simulating ordinary Linux commands (``sudo``, ``find``, ...) run at
+            the vbash prompt; ``None`` from it means "unknown command".
+        """
+        self.shell = shell
         self.username = username
         self.password = password
         self.hostname = hostname
@@ -91,6 +97,7 @@ class FakeVyatta(object):
                     # vbash binds '?' to inline help; a real console would mangle this.
                     raise AssertionError(f"'?' sent to a Vyatta console: {part!r}")
                 self._emit(part[5:].replace('${PIPESTATUS[0]}', str(status)).replace('$((6*7))', '42') + '\n')
+                status = 0   # like bash: the echo itself succeeded
                 continue
             status = self._command(part)
             if self.state == 'login':
@@ -163,6 +170,13 @@ class FakeVyatta(object):
             if verb == 'commit':
                 self.committed = list(self.working)
             return 0
+        if self.shell is not None:
+            result = self.shell(tokens)
+            if result is not None:
+                output, status = result
+                if output:
+                    self._emit(output if output.endswith('\n') else output + '\n')
+                return status
         self._emit(f"Invalid command: {cmd}\n")
         return 1
 
