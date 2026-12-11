@@ -1,0 +1,34 @@
+# examples/edgeos/router.yaml
+#
+# Run from this directory (or set RUNCIBLE_FILES_ROOT to it) so the relative
+# `source:` path resolves:
+#   cd examples/edgeos && runcible -y router.yaml router plan
+---
+router:
+  meta:
+    device:
+      driver: edgeos
+      default_management_protocol: ssh
+      ssh:
+        hostname: 192.0.2.1
+        username: ubnt
+        key_filename: ${RUNCIBLE_SSH_KEY}
+  system:
+    hostname: router.example.net
+  boot_scripts:
+    scripts:
+      # Installed to /config/scripts/post-config.d/ipv6-hardening.sh, run at
+      # every boot and once right after apply.
+      - name: ipv6-hardening.sh
+        source: files/ipv6-hardening.sh
+        mode: '0755'
+        run_on_apply: true
+      # Inline content works too.
+      - name: motd-stamp.sh
+        content: |
+          #!/bin/sh
+          echo "managed by runcible" > /etc/motd.runcible
+        mode: '0755'
+      # Remove a previously installed script. Scripts not listed are untouched.
+      - name: legacy-workaround.sh
+        absent: true

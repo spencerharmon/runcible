@@ -24,6 +24,7 @@ from runcible.providers.edgeos.static_v4_routes import EdgeOSStaticV4RoutesProvi
 from runcible.providers.edgeos.bgp import EdgeOSBGPProvider
 from runcible.providers.edgeos.users import EdgeOSUsersProvider
 from runcible.providers.edgeos.config import EdgeOSConfigProvider
+from runcible.providers.edgeos.boot_scripts import EdgeOSBootScriptsProvider, run_post_commit
 
 
 class EdgeOSDriver(DriverBase):
@@ -36,6 +37,7 @@ class EdgeOSDriver(DriverBase):
         "static_v4_routes": EdgeOSStaticV4RoutesProvider,
         "bgp": EdgeOSBGPProvider,
         "vyatta_config": EdgeOSConfigProvider,
+        "boot_scripts": EdgeOSBootScriptsProvider,
     }
 
     protocol_map = {
@@ -62,7 +64,13 @@ class EdgeOSDriver(DriverBase):
 
     @staticmethod
     def post_exec_tasks(device):
-        """Commit and persist the applied configuration, then leave configure mode."""
+        """Commit and persist the applied configuration, then leave configure mode.
+
+        Back in operational mode (where exit statuses are checked), run any
+        ``boot_scripts`` marked ``run_on_apply`` that were (re)installed, so
+        their effect is live without a reboot.
+        """
         device.send_command('commit')
         device.send_command('save')
         device.send_command('exit')
+        run_post_commit(device)

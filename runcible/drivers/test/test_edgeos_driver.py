@@ -80,6 +80,21 @@ class TestEdgeOSDriver(unittest.TestCase):
             'parsed_commands', ["set system host-name foo"]
         )
 
+    def test_module_provider_map_binds_boot_scripts(self):
+        from runcible.providers.edgeos.boot_scripts import EdgeOSBootScriptsProvider
+        self.assertIs(EdgeOSDriver.module_provider_map["boot_scripts"], EdgeOSBootScriptsProvider)
+
+    def test_post_exec_runs_queued_boot_scripts_after_exit(self):
+        from runcible.providers.edgeos.boot_scripts import POST_COMMIT_KEY
+        kv = {POST_COMMIT_KEY: ["sudo /config/scripts/post-config.d/a.sh"]}
+        device = Mock()
+        device.retrieve.side_effect = lambda k: kv[k]
+        device.store.side_effect = lambda k, v: kv.__setitem__(k, v)
+        EdgeOSDriver.post_exec_tasks(device)
+        self.assertEqual([c.args[0] for c in device.send_command.call_args_list],
+                         ['commit', 'save', 'exit', 'sudo /config/scripts/post-config.d/a.sh'])
+        self.assertEqual(kv[POST_COMMIT_KEY], [])
+
 
 if __name__ == "__main__":
     unittest.main()
